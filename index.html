@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="utf-8" />
+    <title>Relatório de Patrimônios | Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Tailwind via CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body class="bg-gray-50 text-gray-800">
+    <!-- Header -->
+    <header class="sticky top-0 z-10 bg-white bg-opacity-80 backdrop-filter backdrop-blur border-b">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+            <h1 class="text-2xl font-extrabold">Patrimônios • Dashboard</h1>
+            <div class="text-sm text-gray-500" id="lastUpdate">—</div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+        <!-- Filtros -->
+        <section class="bg-white rounded-2xl shadow-md p-5">
+            <div class="flex flex-col md:flex-row gap-3 md:items-end">
+                <div class="flex-1">
+                    <label class="block text-sm font-medium mb-1">Buscar (Produto, Modelo, Empresa, Local,
+                        Condição)</label>
+                    <input id="search" type="text" placeholder="Ex.: Notebook, Philco, Volta Redonda..."
+                        class="w-full border rounded-xl px-4 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                </div>
+                <button id="btnClear" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200">
+                    Limpar
+                </button>
+            </div>
+        </section>
+
+        <!-- KPIs -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl shadow-md p-5 text-center">
+                <p class="text-sm text-gray-500">Total de Itens</p>
+                <h2 id="kpiTotal" class="text-4xl font-extrabold text-emerald-600">--</h2>
+            </div>
+            <div class="bg-white rounded-2xl shadow-md p-5 text-center">
+                <p class="text-sm text-gray-500">Investimento Total Em Bens (R$)</p>
+                <h2 id="kpiValor" class="text-4xl font-extrabold text-emerald-600">--</h2>
+            </div>
+            <div class="bg-white rounded-2xl shadow-md p-5 text-center">
+                <p class="text-sm text-gray-500">Empresas</p>
+                <h2 id="kpiEmpresas" class="text-4xl font-extrabold text-emerald-600">--</h2>
+            </div>
+            <div class="bg-white rounded-2xl shadow-md p-5 text-center">
+                <p class="text-sm text-gray-500">Condições distintas</p>
+                <h2 id="kpiCondicoes" class="text-4xl font-extrabold text-emerald-600">--</h2>
+            </div>
+        </section>
+
+        <!-- Gráficos -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl shadow-md p-5">
+                <h3 class="font-bold mb-2">Itens por Empresa</h3>
+                <canvas id="chartEmpresa"></canvas>
+            </div>
+            <div class="bg-white rounded-2xl shadow-md p-5">
+                <h3 class="font-bold mb-2">Itens por Condição do Bem</h3>
+                <canvas id="chartCondicao"></canvas>
+            </div>
+        </section>
+
+        <!-- Tabela (com paginação) -->
+        <section class="bg-white rounded-2xl shadow-md p-5">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold">Lista de Patrimônios</h3>
+                    <div class="flex items-center gap-4 text-sm text-gray-600">
+                        <div>Mostrando <span id="rangeLabel">0–0</span> de <span id="countRows">0</span></div>
+                        <label class="flex items-center gap-2">
+                            <span>por página</span>
+                            <select id="pageSize" class="border rounded-lg px-2 py-1">
+                                <option>10</option>
+                                <option selected>20</option>
+                                <option>50</option>
+                                <option>100</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="patrimonioNum">
+                                    Patrimônio</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="produto">Produto</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="modelo">Modelo</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="empresa">Empresa</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="local">Local</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="condicao">Condição</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="valor">Valor (R$)</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="dataAq">Aquisição</th>
+                                <th class="p-3 text-left cursor-pointer select-none" data-sort="novoPatrimonio">Novo
+                                    Patrimônio</th>
+                                <th class="p-3 text-left">NF</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tbody" class="divide-y"></tbody>
+                    </table>
+                </div>
+
+                <!-- Paginação -->
+                <div id="pagination" class="flex items-center justify-between pt-2">
+                    <div class="text-sm text-gray-500">Página <span id="pageNow">1</span> de <span
+                            id="pageTotal">1</span></div>
+                    <div class="flex flex-wrap items-center gap-2" id="pagerButtons"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ======= CONFIG (SEM TOKEN) =======
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzjJHqYMz-JonkLip3N45uQowRDhGaXcPI3dK_2fFmKqGR8Zd4hovnWuD7O6E9s4_Vk/exec';
+        const ENDPOINT = WEB_APP_URL;
+
+        // ======= STATE =======
+        let rawData = [];
+        let viewData = [];
+        let sortState = { key: null, asc: true };
+        let chartEmpresa, chartCondicao;
+
+        // ======= HELPERS =======
+        const fmtBRL = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        function isEmpty(v) { return v === null || v === undefined || String(v).trim() === ''; }
+
+        function parseNumber(v) {
+            if (typeof v === 'number') return v;
+            if (isEmpty(v)) return 0;
+            const s = String(v).toLowerCase();
+            if (s.includes('sem nota')) return 0;
+            // Normaliza 1.234,56 -> 1234.56
+            const normalized = s.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
+            const num = parseFloat(normalized);
+            return isNaN(num) ? 0 : num;
+        }
+
+        function parseDateAny(v) {
+            if (isEmpty(v)) return null;
+            const s = String(v).trim();
+            if (/^\d{4}-\d{2}-\d{2}T/.test(s)) { // ISO
+                const d = new Date(s);
+                return isNaN(d) ? null : d;
+            }
+            // tenta dd/mm/yyyy
+            const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (m) {
+                const [_, dd, mm, yyyy] = m;
+                const d = new Date(`${yyyy}-${mm}-${dd}T00:00:00`);
+                return isNaN(d) ? null : d;
+            }
+            // yyyy-mm-dd simples
+            const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (m2) {
+                const [_, y, mo, d2] = m2;
+                const d = new Date(`${y}-${mo}-${d2}T00:00:00`);
+                return isNaN(d) ? null : d;
+            }
+            return null;
+        }
+
+        function fmtDateBR(d) {
+            return d ? d.toLocaleDateString('pt-BR') : '—';
+        }
+
+        // Normaliza um item do JSON original para chaves internas curtas
+        function normalizeItem(it) {
+            const get = (k) => it[k] ?? it[k.trim()] ?? '';
+            const dataAqRaw = get('Dia da Compra ou aquisição:');
+            const valorRaw = get('Valor inicial quando na compra ou aquisição:');
+            const vidaUtilRaw = get('Prazo de Vida útil (anos)');
+
+            return {
+                timestamp: get('Carimbo de data/hora'),
+                idProduto: get('ID do Produto'),
+                produto: get('Produto'),
+                modelo: get('Modelo'),
+                empresa: get('Empresa do Grupo Sarton '), // nota: tem espaço à direita na planilha
+                dataAq: parseDateAny(dataAqRaw),
+                dataAqRaw,
+                valor: parseNumber(valorRaw),
+                local: get('Local de Guarda ou Utilização'),
+                condicao: get('Condição do Bem'),
+                vidaUtil: typeof vidaUtilRaw === 'number' ? vidaUtilRaw : parseNumber(vidaUtilRaw),
+                taxaDep: parseNumber(get('Taxa anual de depreciação.')),
+                observacoes: get('Observações/motivo da compra.'),
+                patrimonioNum: get('Número do Patrimônio Sarton'),
+                novoPatrimonio: get('Novo Patrimônio'),
+                linkNF: get('Cópia da Nota Fiscal'),
+                novoPatrimonio: (() => {
+                    const v = get('Novo Patrimônio');
+                    const n = parseInt(String(v).replace(/\D+/g, ''), 10);
+                    return isNaN(n) ? '' : n;
+                })(),
+            };
+        }
+
+        function loadKPIs(data) {
+            const total = data.length;
+            const valorTotal = data.reduce((acc, it) => acc + (Number(it.valor) || 0), 0);
+            const empresas = new Set(data.map(d => (d.empresa || '—').trim() || '—'));
+            const conds = new Set(data.map(d => (d.condicao || '—').trim() || '—'));
+            document.getElementById('kpiTotal').textContent = total;
+            document.getElementById('kpiValor').textContent = valorTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+            document.getElementById('kpiEmpresas').textContent = empresas.size;
+            document.getElementById('kpiCondicoes').textContent = conds.size;
+        }
+
+        function groupCount(data, key) {
+            const map = {};
+            data.forEach(it => {
+                const k = (it[key] || '—').toString().trim() || '—';
+                map[k] = (map[k] || 0) + 1;
+            });
+            const labels = Object.keys(map);
+            const values = labels.map(l => map[l]);
+            return { labels, values };
+        }
+
+        function renderCharts() {
+            const byEmpresa = groupCount(viewData, 'empresa');
+            const byCond = groupCount(viewData, 'condicao');
+
+            if (chartEmpresa) chartEmpresa.destroy();
+            chartEmpresa = new Chart(document.getElementById('chartEmpresa'), {
+                type: 'pie',
+                data: { labels: byEmpresa.labels, datasets: [{ data: byEmpresa.values }] },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+
+            if (chartCondicao) chartCondicao.destroy();
+            chartCondicao = new Chart(document.getElementById('chartCondicao'), {
+                type: 'bar',
+                data: { labels: byCond.labels, datasets: [{ data: byCond.values }] },
+                options: { responsive: true, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tbody');
+            tbody.innerHTML = '';
+            viewData.forEach(it => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50';
+                const nf = (it.linkNF && String(it.linkNF).trim() && String(it.linkNF).toLowerCase() !== 'sem nota')
+                    ? `<a href="${it.linkNF}" target="_blank" class="text-emerald-700 underline">Abrir</a>` : '—';
+                tr.innerHTML = `
+          <td class="p-3">${it.patrimonioNum ?? ''}</td>
+          <td class="p-3">${it.produto ?? ''}</td>
+          <td class="p-3">${it.modelo ?? ''}</td>
+          <td class="p-3">${it.empresa ?? ''}</td>
+          <td class="p-3">${it.local ?? ''}</td>
+          <td class="p-3">${it.condicao ?? ''}</td>
+          <td class="p-3">${fmtBRL(it.valor ?? 0)}</td>
+          <td class="p-3">${fmtDateBR(it.dataAq)}</td>
+          <td class="p-3">${nf}</td>
+        `;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('countRows').textContent = viewData.length;
+        }
+
+        function renderAll() {
+            loadKPIs(viewData);
+            renderCharts();
+            renderTable();
+        }
+
+        // ======= INTERAÇÕES =======
+        function applySearch() {
+            const q = document.getElementById('search').value.trim().toLowerCase();
+            if (!q) {
+                viewData = [...rawData];
+            } else {
+                viewData = rawData.filter(item => {
+                    const fields = ['produto', 'modelo', 'empresa', 'local', 'condicao', 'patrimonioNum'];
+                    return fields.some(f => ((item[f] ?? '') + '').toLowerCase().includes(q));
+                });
+            }
+            renderAll();
+        }
+
+        function sortBy(key) {
+            if (!key) return;
+            if (sortState.key === key) sortState.asc = !sortState.asc;
+            else { sortState.key = key; sortState.asc = true; }
+
+            viewData.sort((a, b) => {
+                const va = a[key], vb = b[key];
+                // Datas
+                if (key === 'dataAq') {
+                    const na = a.dataAq ? a.dataAq.getTime() : 0;
+                    const nb = b.dataAq ? b.dataAq.getTime() : 0;
+                    return sortState.asc ? na - nb : nb - na;
+                }
+                // Numérico (valor)
+                if (key === 'valor') {
+                    const na = Number(va) || 0, nb = Number(vb) || 0;
+                    return sortState.asc ? na - nb : nb - na;
+                }
+                // Tenta numérico (patrimônio pode ser string)
+                const nva = parseFloat(String(va).replace(/\D+/g, ''));
+                const nvb = parseFloat(String(vb).replace(/\D+/g, ''));
+                const bothNum = !isNaN(nva) && !isNaN(nvb) && String(va).match(/\d/) && String(vb).match(/\d/);
+                if (bothNum) return sortState.asc ? nva - nvb : nvb - nva;
+
+                // Fallback string
+                return sortState.asc
+                    ? String(va ?? '').localeCompare(String(vb ?? ''), 'pt-BR', { sensitivity: 'base' })
+                    : String(vb ?? '').localeCompare(String(va ?? ''), 'pt-BR', { sensitivity: 'base' });
+            });
+            renderTable();
+        }
+        // ===== Paginação =====
+        let currentPage = 1;
+        let pageSize = 20;
+
+        function getTotalPages() {
+            return Math.max(1, Math.ceil(viewData.length / pageSize));
+        }
+
+        function clampPage() {
+            const total = getTotalPages();
+            if (currentPage > total) currentPage = total;
+            if (currentPage < 1) currentPage = 1;
+        }
+
+        function setPage(n) {
+            currentPage = n;
+            clampPage();
+            renderTable();
+            renderPagination();
+        }
+
+        function setPageSizeFromSelect() {
+            const sel = document.getElementById('pageSize');
+            pageSize = parseInt(sel.value, 10) || 20;
+            currentPage = 1;
+            renderTable();
+            renderPagination();
+        }
+
+        function renderPagination() {
+            const totalPages = getTotalPages();
+            document.getElementById('pageNow').textContent = currentPage;
+            document.getElementById('pageTotal').textContent = totalPages;
+
+            const c = document.getElementById('pagerButtons');
+            c.innerHTML = '';
+
+            function mkBtn(label, disabled, onClick, isActive = false) {
+                const b = document.createElement('button');
+                b.textContent = label;
+                b.disabled = !!disabled;
+                b.className = [
+                    'px-3 py-1 rounded-lg border text-sm',
+                    disabled ? 'text-gray-300 border-gray-200' :
+                        (isActive ? 'bg-emerald-600 text-white border-emerald-600' : 'hover:bg-gray-50 border-gray-200')
+                ].join(' ');
+                if (!disabled) b.addEventListener('click', onClick);
+                return b;
+            }
+
+            // First/Prev
+            c.appendChild(mkBtn('«', currentPage === 1, () => setPage(1)));
+            c.appendChild(mkBtn('‹', currentPage === 1, () => setPage(currentPage - 1)));
+
+            // Janela de páginas (máx 7)
+            const windowSize = 7;
+            let start = Math.max(1, currentPage - 3);
+            let end = Math.min(totalPages, start + windowSize - 1);
+            start = Math.max(1, end - windowSize + 1);
+
+            if (start > 1) c.appendChild(mkBtn('1', false, () => setPage(1), currentPage === 1));
+            if (start > 2) {
+                const span = document.createElement('span');
+                span.textContent = '…';
+                span.className = 'px-1 text-gray-400';
+                c.appendChild(span);
+            }
+
+            for (let p = start; p <= end; p++) {
+                c.appendChild(mkBtn(String(p), false, () => setPage(p), p === currentPage));
+            }
+
+            if (end < totalPages - 1) {
+                const span = document.createElement('span');
+                span.textContent = '…';
+                span.className = 'px-1 text-gray-400';
+                c.appendChild(span);
+            }
+            if (end < totalPages) c.appendChild(mkBtn(String(totalPages), false, () => setPage(totalPages), currentPage === totalPages));
+
+            // Next/Last
+            c.appendChild(mkBtn('›', currentPage === totalPages, () => setPage(currentPage + 1)));
+            c.appendChild(mkBtn('»', currentPage === totalPages, () => setPage(totalPages)));
+        }
+
+        // ===== Ajuste renderTable para usar slice paginado =====
+        function renderTable() {
+            const tbody = document.getElementById('tbody');
+            tbody.innerHTML = '';
+
+            const total = viewData.length;
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, total);
+            const pageItems = viewData.slice(startIdx, endIdx);
+
+            pageItems.forEach(it => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50';
+                const nf = (it.linkNF && String(it.linkNF).trim() && String(it.linkNF).toLowerCase() !== 'sem nota')
+                    ? `<a href="${it.linkNF}" target="_blank" class="text-emerald-700 underline">Abrir</a>` : '—';
+                tr.innerHTML = `
+  <td class="p-3">${it.patrimonioNum ?? ''}</td>
+  <td class="p-3">${it.produto ?? ''}</td>
+  <td class="p-3">${it.modelo ?? ''}</td>
+  <td class="p-3">${it.empresa ?? ''}</td>
+  <td class="p-3">${it.local ?? ''}</td>
+  <td class="p-3">${it.condicao ?? ''}</td>
+  <td class="p-3">${fmtBRL(it.valor ?? 0)}</td>
+  <td class="p-3">${fmtDateBR(it.dataAq)}</td>
+  <td class="p-3">${it.novoPatrimonio !== '' ? it.novoPatrimonio : '—'}</td>
+  <td class="p-3">${nf}</td>
+`;
+
+                tbody.appendChild(tr);
+            });
+
+            // labels topo/rodapé
+            document.getElementById('countRows').textContent = total;
+            document.getElementById('rangeLabel').textContent = total ? `${startIdx + 1}–${endIdx}` : '0–0';
+        }
+
+        // ===== Integração com eventos existentes =====
+        // No onload, depois do loadData():
+        //   -> chame renderPagination() uma vez.
+        //   (se já chama renderAll(), garanta que ela chame renderPagination também)
+        const _renderAllOrig = renderAll;
+        renderAll = function () {
+            loadKPIs(viewData);
+            renderCharts();
+            renderTable();
+            renderPagination();
+        }
+
+        // Voltar pra página 1 ao buscar/ordenar
+        const _applySearchOrig = applySearch;
+        applySearch = function () {
+            const q = document.getElementById('search').value.trim().toLowerCase();
+            if (!q) viewData = [...rawData];
+            else {
+                viewData = rawData.filter(item => {
+                    const fields = ['produto', 'modelo', 'empresa', 'local', 'condicao', 'patrimonioNum'];
+                    return fields.some(f => ((item[f] ?? '') + '').toLowerCase().includes(q));
+                });
+            }
+            currentPage = 1;
+            renderAll();
+        }
+
+        const _sortByOrig = sortBy;
+        sortBy = function (key) {
+            if (!key) return;
+            if (sortState.key === key) sortState.asc = !sortState.asc;
+            else { sortState.key = key; sortState.asc = true; }
+
+            viewData.sort((a, b) => {
+                const va = a[key], vb = b[key];
+                if (key === 'dataAq') {
+                    const na = a.dataAq ? a.dataAq.getTime() : 0;
+                    const nb = b.dataAq ? b.dataAq.getTime() : 0;
+                    return sortState.asc ? na - nb : nb - na;
+                }
+                if (key === 'valor') {
+                    const na = Number(va) || 0, nb = Number(vb) || 0;
+                    return sortState.asc ? na - nb : nb - na;
+                }
+                const nva = parseFloat(String(va).replace(/\D+/g, ''));
+                const nvb = parseFloat(String(vb).replace(/\D+/g, ''));
+                const numeric = !isNaN(nva) && !isNaN(nvb) && String(va).match(/\d/) && String(vb).match(/\d/);
+                if (numeric) return sortState.asc ? nva - nvb : nvb - nva;
+                return sortState.asc
+                    ? String(va ?? '').localeCompare(String(vb ?? ''), 'pt-BR', { sensitivity: 'base' })
+                    : String(vb ?? '').localeCompare(String(va ?? ''), 'pt-BR', { sensitivity: 'base' });
+            });
+
+            currentPage = 1;
+            renderAll();
+        }
+
+        // Eventos de paginação
+        document.addEventListener('change', (e) => {
+            if (e.target && e.target.id === 'pageSize') setPageSizeFromSelect();
+        });
+
+        // (opcional) setas do teclado para navegar páginas
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'ArrowRight') setPage(currentPage + 1);
+            if (e.key === 'ArrowLeft') setPage(currentPage - 1);
+        });
+
+        // Chame uma vez depois do primeiro loadData()
+        // loadData() já termina em renderAll(); então a paginação aparece.
+
+
+
+        // ======= LOAD =======
+        async function loadData() {
+            const res = await fetch(ENDPOINT);
+            const json = await res.json();
+            document.getElementById('lastUpdate').textContent = json.updatedAt
+                ? new Date(json.updatedAt).toLocaleString('pt-BR')
+                : '—';
+            const arr = Array.isArray(json.data) ? json.data : [];
+            rawData = arr.map(normalizeItem);
+            viewData = [...rawData];
+            renderAll();
+        }
+
+        // Eventos
+        document.getElementById('search').addEventListener('input', applySearch);
+        document.getElementById('btnClear').addEventListener('click', () => {
+            document.getElementById('search').value = '';
+            applySearch();
+        });
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.addEventListener('click', () => sortBy(th.dataset.sort));
+        });
+
+        // Inicializa
+        loadData();
+    </script>
+</body>
+
+</html>
